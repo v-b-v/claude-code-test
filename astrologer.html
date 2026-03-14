@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jyotish — Vedic Astrologer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold:    #f5c842;
+    --gold2:   #e8a820;
+    --amber:   #ff9d00;
+    --indigo:  #0d0d2b;
+    --indigo2: #13133a;
+    --white:   #f5f0e8;
+    --dim:     #b0a080;
+  }
+
+  body {
+    background: var(--indigo);
+    color: var(--white);
+    font-family: Georgia, 'Times New Roman', serif;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  #stars-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 10;
+    transition: opacity 0.8s ease;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+
+  /* ── Screen 1 ── */
+  #screen-api {
+    gap: 28px;
+    background: radial-gradient(ellipse at center, #1a103a 0%, var(--indigo) 70%);
+  }
+  .mandala {
+    width: 120px; height: 120px;
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    box-shadow: 0 0 40px #f5c84255, inset 0 0 30px #f5c84222;
+    animation: rotateMandala 20s linear infinite;
+  }
+  .mandala::before, .mandala::after {
+    content: ''; position: absolute;
+    border: 1px solid var(--gold2); border-radius: 50%;
+  }
+  .mandala::before { inset: 12px; }
+  .mandala::after  { inset: 24px; }
+  .mandala-inner { font-size: 42px; }
+  @keyframes rotateMandala { to { transform: rotate(360deg); } }
+
+  #screen-api h1 {
+    font-size: 2rem; color: var(--gold);
+    text-shadow: 0 0 20px var(--amber);
+    letter-spacing: 3px; text-align: center;
+  }
+  #screen-api p { color: var(--dim); font-style: italic; font-size: 0.95rem; text-align: center; max-width: 380px; }
+  .api-box { display: flex; flex-direction: column; gap: 12px; width: 360px; }
+  .styled-input {
+    background: #ffffff0d; border: 1px solid var(--gold2);
+    color: var(--white); padding: 12px 16px; border-radius: 4px;
+    font-size: 0.9rem; outline: none; font-family: monospace;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .styled-input:focus { border-color: var(--gold); box-shadow: 0 0 12px #f5c84244; }
+  .btn-gold {
+    background: linear-gradient(135deg, #c8960a, var(--gold), #c8960a);
+    color: #1a0a00; border: none; padding: 13px 32px;
+    font-size: 1rem; font-family: Georgia, serif; letter-spacing: 1px;
+    cursor: pointer; border-radius: 4px; font-weight: bold;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px #f5c84255;
+  }
+  .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 6px 28px #f5c84288; }
+  .btn-gold:active { transform: translateY(0); }
+  .error-msg { color: #ff7777; font-size: 0.85rem; text-align: center; min-height: 18px; }
+  .divider { color: var(--gold); font-size: 1.3rem; letter-spacing: 8px; text-shadow: 0 0 12px var(--amber); }
+
+  /* ── Screen 2 ── */
+  #screen-gate { gap: 36px; background: radial-gradient(ellipse at center, #1e0e40 0%, var(--indigo) 70%); }
+  #gate-quote {
+    font-size: 1.5rem; font-style: italic; color: var(--gold);
+    text-align: center; text-shadow: 0 0 24px #f5c84288;
+    animation: fadeInUp 1.2s ease forwards; opacity: 0;
+    max-width: 500px; line-height: 1.7;
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .subtitle-gate {
+    color: var(--dim); font-style: italic; font-size: 0.9rem; text-align: center;
+    animation: fadeInUp 1.6s ease 0.4s forwards; opacity: 0;
+  }
+
+  /* ── Screen 3 ── */
+  #screen-main {
+    flex-direction: row; align-items: stretch;
+    justify-content: flex-start; padding: 0; background: var(--indigo2);
+  }
+
+  /* ── Astrologer Panel ── */
+  #astrologer-panel {
+    width: 280px; min-width: 280px;
+    background: linear-gradient(180deg, #070718 0%, #0f0a26 100%);
+    border-right: 1px solid #f5c84233;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 16px 12px; gap: 10px;
+    position: relative; overflow: hidden;
+  }
+  #astrologer-panel::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 35%, #2a1560 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .panel-title {
+    font-size: 1.2rem; color: var(--gold);
+    letter-spacing: 3px; text-shadow: 0 0 16px var(--amber);
+    text-align: center; position: relative;
+  }
+  .panel-subtitle {
+    font-size: 0.72rem; color: var(--dim);
+    letter-spacing: 2px; text-align: center; font-style: italic; position: relative;
+  }
+
+  #astro-canvas { display: block; position: relative; z-index: 1; }
+
+  .speaking-label {
+    font-size: 0.68rem; color: var(--gold); letter-spacing: 2px;
+    opacity: 0; transition: opacity 0.4s; font-style: italic;
+    text-align: center; position: relative;
+  }
+  .speaking-active .speaking-label { opacity: 1; }
+
+  /* ── Chat Panel ── */
+  #chat-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #chat-header {
+    padding: 16px 24px 12px;
+    border-bottom: 1px solid #f5c84222;
+    background: linear-gradient(90deg, #0d0d2b, #13133a);
+    display: flex; align-items: center; gap: 12px;
+  }
+  #chat-header h2 { color: var(--gold); font-size: 1.1rem; letter-spacing: 2px; text-shadow: 0 0 12px #f5c84266; }
+  .header-divider { color: var(--dim); font-size: 1rem; letter-spacing: 4px; }
+
+  #messages {
+    flex: 1; overflow-y: auto; padding: 24px 28px;
+    display: flex; flex-direction: column; gap: 20px;
+    scrollbar-width: thin; scrollbar-color: #f5c84244 transparent;
+  }
+  #messages::-webkit-scrollbar { width: 6px; }
+  #messages::-webkit-scrollbar-track { background: transparent; }
+  #messages::-webkit-scrollbar-thumb { background: #f5c84244; border-radius: 3px; }
+
+  .msg { max-width: 72%; line-height: 1.7; font-size: 0.95rem; position: relative; }
+  .msg-astrologer {
+    align-self: flex-start; color: var(--gold);
+    background: #f5c84211; border: 1px solid #f5c84233;
+    border-radius: 2px 16px 16px 16px; padding: 14px 18px;
+    text-shadow: 0 0 8px #f5c84244;
+  }
+  .msg-astrologer::before {
+    content: '✦'; display: block; font-size: 0.7rem;
+    color: var(--amber); margin-bottom: 6px; opacity: 0.7;
+  }
+  .msg-user {
+    align-self: flex-end; color: var(--white);
+    background: #ffffff0d; border: 1px solid #ffffff22;
+    border-radius: 16px 16px 2px 16px; padding: 12px 18px; text-align: right;
+  }
+
+  .typing-cursor::after { content: '|'; animation: blink 0.7s step-end infinite; color: var(--gold); }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .skt-divider {
+    color: var(--gold2); font-size: 0.8rem; letter-spacing: 6px;
+    text-align: center; opacity: 0.4; margin: 4px 0; align-self: center;
+  }
+
+  #input-area {
+    padding: 16px 24px; border-top: 1px solid #f5c84222;
+    background: linear-gradient(0deg, #0d0d2b, #13133a);
+    display: flex; gap: 12px; align-items: flex-end;
+  }
+  #user-input {
+    flex: 1; background: #ffffff0d; border: 1px solid #f5c84244;
+    color: var(--white); padding: 12px 16px; border-radius: 4px;
+    font-family: Georgia, serif; font-size: 0.9rem; resize: none; outline: none;
+    max-height: 120px; line-height: 1.5;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  #user-input:focus { border-color: var(--gold); box-shadow: 0 0 10px #f5c84233; }
+  #user-input:disabled { opacity: 0.4; cursor: not-allowed; }
+  #user-input::placeholder { color: var(--dim); font-style: italic; }
+
+  #send-btn {
+    background: linear-gradient(135deg, #c8960a, var(--gold));
+    color: #1a0a00; border: none; padding: 12px 22px; border-radius: 4px;
+    font-family: Georgia, serif; font-size: 0.9rem; font-weight: bold;
+    cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+    white-space: nowrap; box-shadow: 0 2px 12px #f5c84244;
+  }
+  #send-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 18px #f5c84277; }
+  #send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .loading-dots span {
+    display: inline-block;
+    animation: dotBounce 1.2s ease-in-out infinite;
+    color: var(--gold); font-size: 1.4rem; line-height: 1;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dotBounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+    40%           { transform: translateY(-6px); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+
+<!-- Screen 1: API Key -->
+<div class="screen" id="screen-api">
+  <div class="mandala"><span class="mandala-inner">☽</span></div>
+  <h1>JYOTISH</h1>
+  <p>Ancient Vedic Astrologer — enter the cosmic portal</p>
+  <div class="divider">✦ ✧ ✦</div>
+  <div class="api-box">
+    <p style="color:var(--dim);font-size:0.85rem;text-align:center;font-style:italic;">
+      Enter your Anthropic API key to consult the stars
+    </p>
+    <input type="password" class="styled-input" id="api-key-input" placeholder="sk-ant-..." autocomplete="off"/>
+    <button class="btn-gold" id="begin-btn">Begin the Journey</button>
+    <div class="error-msg" id="api-error"></div>
+  </div>
+  <div class="divider" style="margin-top:8px;">✦ ✧ ✦</div>
+  <p style="color:var(--dim);font-size:0.78rem;font-style:italic;text-align:center;max-width:340px;">
+    Your key is used only in this browser session and never stored or transmitted elsewhere.
+  </p>
+</div>
+
+<!-- Screen 2: Gate -->
+<div class="screen hidden" id="screen-gate">
+  <div class="divider">✦ ✧ ☽ ✧ ✦</div>
+  <p id="gate-quote">"The stars do not dictate your fate — they illuminate your path."</p>
+  <p class="subtitle-gate">The cosmos awaits your presence, seeker.</p>
+  <div class="divider">✦ ✧ ☽ ✧ ✦</div>
+  <button class="btn-gold" id="consult-btn" style="animation:fadeInUp 2s ease 0.8s forwards;opacity:0;">
+    Consult the Astrologer
+  </button>
+</div>
+
+<!-- Screen 3: Main -->
+<div class="screen hidden" id="screen-main">
+
+  <div id="astrologer-panel">
+    <div class="panel-title">JYOTISH</div>
+    <div class="panel-subtitle">Vedic Astrologer</div>
+    <canvas id="astro-canvas" width="220" height="340" style="width:220px;height:340px;"></canvas>
+    <div id="speak-wrap">
+      <div class="speaking-label">✦ speaking ✦</div>
+    </div>
+    <div class="divider" style="font-size:0.85rem;letter-spacing:5px;position:relative;">✦ ✧ ✦</div>
+    <p style="color:var(--dim);font-size:0.7rem;font-style:italic;text-align:center;line-height:1.6;position:relative;">
+      "Yatha Pinde, Tatha Brahmande"<br>As within, so without
+    </p>
+  </div>
+
+  <div id="chat-panel">
+    <div id="chat-header">
+      <h2>THE COSMIC CONSULTATION</h2>
+      <span class="header-divider">✦</span>
+      <span style="color:var(--dim);font-size:0.8rem;font-style:italic;">Jyotish Shastra</span>
+    </div>
+    <div id="messages"></div>
+    <div id="input-area">
+      <textarea id="user-input" placeholder="Speak your truth to the cosmos..." rows="1" disabled></textarea>
+      <button id="send-btn" disabled>Send ✦</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   STARS BACKGROUND
+══════════════════════════════════════════════════════ */
+(function() {
+  const c = document.getElementById('stars-canvas');
+  const x = c.getContext('2d');
+  let stars = [], W, H;
+  function resize() {
+    W = c.width = innerWidth; H = c.height = innerHeight;
+    stars = Array.from({length:220}, () => ({
+      x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*1.4+0.3, phase: Math.random()*Math.PI*2,
+      spd: Math.random()*0.006+0.002
+    }));
+  }
+  window.addEventListener('resize', resize); resize();
+  (function draw() {
+    x.clearRect(0,0,W,H);
+    const t = Date.now()/1000;
+    stars.forEach(s => {
+      const a = 0.25 + 0.65*(0.5+0.5*Math.sin(t*s.spd*20+s.phase));
+      x.beginPath(); x.arc(s.x,s.y,s.r,0,Math.PI*2);
+      x.fillStyle=`rgba(245,200,66,${a*0.75})`; x.fill();
+    });
+    requestAnimationFrame(draw);
+  })();
+})();
+
+/* ══════════════════════════════════════════════════════
+   CANVAS CHARACTER — full animated face
+══════════════════════════════════════════════════════ */
+const CC = document.getElementById('astro-canvas');
+const CW = 220, CH = 340;
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+CC.width  = CW * dpr;
+CC.height = CH * dpr;
+CC.style.width  = CW + 'px';
+CC.style.height = CH + 'px';
+const cc = CC.getContext('2d');
+cc.scale(dpr, dpr);
+
+// Animation state
+let isSpeaking = false;
+let animT = 0, lastTS = performance.now();
+// Blink
+let blinkProg = 1, isBlinking = false, blinkTimer = 0, nextBlink = 3 + Math.random()*3;
+// Mouth
+let mouthOpen = 0, mouthTarget = 0;
+
+function eyeOpenness(bp, blinking) {
+  if (!blinking) return 1;
+  if (bp < 0.4) return 1 - bp/0.4;
+  if (bp < 0.6) return 0;
+  return (bp-0.6)/0.4;
+}
+function getMouthTarget(t, speaking) {
+  if (!speaking) return 0;
+  // Combine multiple harmonics for natural speech rhythm
+  const a = Math.max(0, Math.sin(t*8.3))   * 0.45;
+  const b = Math.max(0, Math.sin(t*13.7+1.1))* 0.30;
+  const c2= Math.max(0, Math.sin(t*5.1-0.8))* 0.25;
+  return (a+b+c2) * 16;
+}
+
+function animLoop(ts) {
+  const dt = Math.min((ts - lastTS)/1000, 0.05);
+  lastTS = ts; animT += dt;
+
+  // Blink timer
+  blinkTimer += dt;
+  if (!isBlinking && blinkTimer >= nextBlink) {
+    isBlinking = true; blinkProg = 0;
+    blinkTimer = 0; nextBlink = 2.5 + Math.random()*5;
+  }
+  if (isBlinking) {
+    blinkProg += dt * 7;
+    if (blinkProg >= 1) { isBlinking = false; blinkProg = 1; }
+  }
+
+  // Mouth smooth lerp
+  mouthTarget = getMouthTarget(animT, isSpeaking);
+  mouthOpen += (mouthTarget - mouthOpen) * Math.min(dt * 18, 1);
+
+  drawCharacter(animT, isSpeaking, eyeOpenness(blinkProg, isBlinking), mouthOpen);
+  requestAnimationFrame(animLoop);
+}
+requestAnimationFrame(animLoop);
+
+/* ── MAIN DRAW ── */
+function drawCharacter(t, speaking, eyeOpen, mouth) {
+  cc.clearRect(0, 0, CW, CH);
+  const cx = CW/2;
+  const bob = speaking ? Math.sin(t*3.8)*2.2 : 0;
+  const hcy = 148; // head center Y (static reference; bob applied per element)
+
+  // ── Aura / Halo ──
+  const auraPulse = speaking ? 0.28 + Math.sin(t*2.2)*0.12 : 0.13;
+  const aura = cc.createRadialGradient(cx, hcy+bob, 18, cx, hcy+bob, 108);
+  aura.addColorStop(0,   `rgba(245,200,66,${auraPulse})`);
+  aura.addColorStop(0.45,`rgba(245,150,20,${auraPulse*0.45})`);
+  aura.addColorStop(1,   'rgba(245,200,66,0)');
+  cc.fillStyle = aura;
+  cc.beginPath(); cc.ellipse(cx, hcy+bob, 108, 108, 0, 0, Math.PI*2); cc.fill();
+
+  // ── Robe / Body ──
+  cc.save();
+  cc.beginPath();
+  cc.moveTo(8, 310);
+  cc.quadraticCurveTo(cx-50, 240+bob, cx-58, 210+bob);
+  cc.quadraticCurveTo(cx-22, 202+bob, cx,    204+bob);
+  cc.quadraticCurveTo(cx+22, 202+bob, cx+58, 210+bob);
+  cc.quadraticCurveTo(cx+50, 240+bob, 212, 310);
+  cc.lineTo(220, 340); cc.lineTo(0, 340); cc.closePath();
+  const rg = cc.createLinearGradient(0,200,220,340);
+  rg.addColorStop(0,   '#d06518');
+  rg.addColorStop(0.35,'#b84e10');
+  rg.addColorStop(0.7, '#1e3088');
+  rg.addColorStop(1,   '#0e1850');
+  cc.fillStyle = rg; cc.fill();
+  // Center fold shadow
+  cc.beginPath();
+  cc.moveTo(cx, 207+bob);
+  cc.quadraticCurveTo(cx+6,260,cx+10,340);
+  cc.lineTo(cx-10,340); cc.quadraticCurveTo(cx-6,260,cx,207+bob);
+  cc.fillStyle='rgba(0,0,0,0.18)'; cc.fill();
+  // Shoulder gold trim
+  cc.beginPath();
+  cc.moveTo(cx-58,213+bob); cc.quadraticCurveTo(cx,202+bob,cx+58,213+bob);
+  cc.strokeStyle='rgba(245,200,66,0.55)'; cc.lineWidth=2; cc.stroke();
+  // Shimmer
+  const sh = 0.04 + 0.07*Math.sin(t*1.6);
+  cc.beginPath();
+  cc.moveTo(cx-22,207+bob); cc.quadraticCurveTo(cx-5,200+bob,cx+22,207+bob);
+  cc.lineTo(cx+26,340); cc.lineTo(cx-26,340); cc.closePath();
+  cc.fillStyle=`rgba(245,200,66,${sh})`; cc.fill();
+  cc.restore();
+
+  // ── Hands ──
+  [[-52, 0.3],[52, -0.3]].forEach(([ox, rot]) => {
+    cc.save();
+    cc.beginPath(); cc.ellipse(cx+ox, 244+bob, 15, 11, rot, 0, Math.PI*2);
+    cc.fillStyle='#c08060'; cc.fill();
+    cc.beginPath(); cc.ellipse(cx+ox, 244+bob, 10, 7.5, rot, 0, Math.PI*2);
+    cc.fillStyle='#d09070'; cc.fill();
+    cc.restore();
+  });
+
+  // ── Neck ──
+  cc.save();
+  cc.beginPath(); cc.ellipse(cx, 200+bob, 19, 17, 0, 0, Math.PI*2);
+  const ng = cc.createRadialGradient(cx-5,197+bob,3,cx,200+bob,19);
+  ng.addColorStop(0,'#d09070'); ng.addColorStop(1,'#a86848');
+  cc.fillStyle=ng; cc.fill(); cc.restore();
+
+  // ── Beard ──
+  cc.save();
+  const bs = speaking ? Math.sin(t*4.2)*4.5 : Math.sin(t*0.9)*1.5;
+  cc.translate(bs*0.12, 0);
+  cc.beginPath();
+  cc.moveTo(cx-44, 175+bob);
+  cc.quadraticCurveTo(cx-55,195+bob, cx-46,218+bob);
+  cc.quadraticCurveTo(cx-32,240+bob, cx-14,255+bob);
+  cc.quadraticCurveTo(cx,   262+bob, cx+14,255+bob);
+  cc.quadraticCurveTo(cx+32,240+bob, cx+46,218+bob);
+  cc.quadraticCurveTo(cx+55,195+bob, cx+44,175+bob);
+  cc.quadraticCurveTo(cx+22,185+bob, cx,   187+bob);
+  cc.quadraticCurveTo(cx-22,185+bob, cx-44,175+bob);
+  const bg = cc.createLinearGradient(cx,172+bob,cx,262+bob);
+  bg.addColorStop(0,  '#ddddd2'); bg.addColorStop(0.3,'#c8c8bc');
+  bg.addColorStop(0.7,'#aeaea4'); bg.addColorStop(1,  '#888880');
+  cc.fillStyle=bg; cc.fill();
+  // Strands
+  cc.strokeStyle='rgba(255,255,248,0.22)'; cc.lineWidth=1;
+  [-18,-9,0,9,18].forEach((ox,i) => {
+    const sw = speaking ? Math.sin(t*3.8+i*0.5)*3.5 : 0;
+    cc.beginPath();
+    cc.moveTo(cx+ox*0.8, 180+bob);
+    cc.quadraticCurveTo(cx+ox*1.1+sw, 222+bob, cx+ox*0.6, 256+bob);
+    cc.stroke();
+  });
+  cc.restore();
+
+  // ── Head ──
+  cc.save();
+  cc.beginPath(); cc.ellipse(cx, hcy+bob, 54, 64, 0, 0, Math.PI*2);
+  const hg = cc.createRadialGradient(cx-16,hcy-10+bob,7,cx,hcy+bob,62);
+  hg.addColorStop(0,   '#e2aa88');
+  hg.addColorStop(0.45,'#cc8c68');
+  hg.addColorStop(0.85,'#b87050');
+  hg.addColorStop(1,   '#9e5e3c');
+  cc.fillStyle=hg; cc.fill(); cc.restore();
+
+  // Cheek blush
+  [[cx-33, hcy+16],[cx+33, hcy+16]].forEach(([bx,by]) => {
+    const bl = cc.createRadialGradient(bx,by+bob,1,bx,by+bob,18);
+    bl.addColorStop(0,'rgba(200,80,60,0.11)'); bl.addColorStop(1,'rgba(200,80,60,0)');
+    cc.fillStyle=bl; cc.beginPath(); cc.arc(bx,by+bob,18,0,Math.PI*2); cc.fill();
+  });
+  // Temple shadow
+  cc.save();
+  cc.beginPath(); cc.ellipse(cx+22,hcy+bob,54,64,0,0,Math.PI*2);
+  cc.fillStyle='rgba(0,0,0,0.055)'; cc.fill(); cc.restore();
+
+  // ── Ears ──
+  [[-54,-0.15],[54,0.15]].forEach(([ox, rot]) => {
+    cc.save();
+    cc.beginPath(); cc.ellipse(cx+ox, hcy+8+bob, 11, 17, rot, 0, Math.PI*2);
+    cc.fillStyle='#c08060'; cc.fill();
+    cc.beginPath(); cc.ellipse(cx+ox, hcy+8+bob, 6.5, 10, rot, 0, Math.PI*2);
+    cc.fillStyle='#aa7050'; cc.fill(); cc.restore();
+  });
+
+  // ── Turban ──
+  cc.save();
+  cc.beginPath();
+  cc.ellipse(cx, hcy-32+bob, 60, 44, 0, Math.PI, Math.PI*2);
+  cc.lineTo(cx+60, hcy-32+bob); cc.closePath();
+  const tg = cc.createLinearGradient(cx-60,hcy-68+bob,cx+60,hcy-32+bob);
+  tg.addColorStop(0,   '#152080'); tg.addColorStop(0.3,'#2040b5');
+  tg.addColorStop(0.65,'#1830a0'); tg.addColorStop(1,  '#0e1a68');
+  cc.fillStyle=tg; cc.fill();
+  // Wrap folds
+  for (let i=0; i<6; i++) {
+    const fy  = hcy - 32 + bob - i*9;
+    const wrx = 57 - i*4.5;
+    cc.beginPath(); cc.ellipse(cx, fy, wrx, 7-i*0.6, 0, Math.PI, Math.PI*2);
+    cc.strokeStyle=`rgba(245,200,66,${0.72-i*0.1})`; cc.lineWidth=2.8-i*0.3; cc.stroke();
+    cc.beginPath(); cc.ellipse(cx, fy+3.5, wrx-2, 4.5, 0, Math.PI, Math.PI*2);
+    cc.strokeStyle='rgba(0,0,30,0.18)'; cc.lineWidth=1; cc.stroke();
+  }
+  // Top knot
+  cc.beginPath(); cc.ellipse(cx, hcy-72+bob, 26, 22, 0, 0, Math.PI*2);
+  const kg = cc.createRadialGradient(cx-6,hcy-76+bob,3,cx,hcy-72+bob,24);
+  kg.addColorStop(0,'#2040b0'); kg.addColorStop(1,'#0e1a60');
+  cc.fillStyle=kg; cc.fill();
+  cc.strokeStyle='rgba(245,200,66,0.48)'; cc.lineWidth=1.5; cc.stroke();
+  cc.beginPath(); cc.ellipse(cx, hcy-68+bob, 21,9, 0, Math.PI, Math.PI*2);
+  cc.strokeStyle='rgba(245,200,66,0.38)'; cc.lineWidth=2; cc.stroke();
+  // Jewel
+  const jy = hcy-32+bob;
+  const jewG = cc.createRadialGradient(cx-2,jy-2,1,cx,jy,9.5);
+  jewG.addColorStop(0,'#ff9966'); jewG.addColorStop(0.5,'#dd3311'); jewG.addColorStop(1,'#880000');
+  cc.beginPath(); cc.arc(cx, jy, 9, 0, Math.PI*2);
+  cc.fillStyle=jewG; cc.fill();
+  cc.strokeStyle='rgba(245,200,66,0.9)'; cc.lineWidth=1.6; cc.stroke();
+  cc.beginPath(); cc.arc(cx-3, jy-3, 3, 0, Math.PI*2);
+  cc.fillStyle='rgba(255,180,150,0.45)'; cc.fill();
+  cc.restore();
+
+  // ── Tilak (forehead mark) ──
+  cc.save();
+  cc.fillStyle='rgba(255,45,45,0.65)';
+  cc.beginPath(); cc.rect(cx-2.5, hcy-54+bob, 5, 14);
+  cc.beginPath(); cc.arc(cx, hcy-54+bob, 4.5, 0, Math.PI*2);
+  cc.fill(); cc.restore();
+
+  // Forehead wrinkles
+  cc.save(); cc.strokeStyle='rgba(80,40,10,0.18)'; cc.lineWidth=1;
+  [0,1,2].forEach(i => {
+    cc.beginPath();
+    cc.moveTo(cx-24+i, hcy-28+bob+i*5);
+    cc.quadraticCurveTo(cx, hcy-30+bob+i*5, cx+24-i, hcy-28+bob+i*5);
+    cc.stroke();
+  }); cc.restore();
+
+  // ── Eyebrows ──
+  cc.save();
+  const br = speaking ? Math.sin(t*4.8)*2.2 : 0;
+  cc.lineCap='round'; cc.lineWidth=4.5; cc.strokeStyle='#280e06';
+  // Left
+  cc.beginPath(); cc.moveTo(cx-40, hcy-14+bob-br);
+  cc.quadraticCurveTo(cx-25, hcy-20+bob-br-2, cx-10, hcy-14+bob-br); cc.stroke();
+  // Right
+  cc.beginPath(); cc.moveTo(cx+10, hcy-14+bob-br);
+  cc.quadraticCurveTo(cx+25, hcy-20+bob-br-2, cx+40, hcy-14+bob-br); cc.stroke();
+  // Brow hair wisps
+  cc.strokeStyle='rgba(140,100,60,0.35)'; cc.lineWidth=1.8;
+  [-36,-27,-18,-10].forEach(ox => {
+    cc.beginPath(); cc.moveTo(cx+ox, hcy-12+bob-br); cc.lineTo(cx+ox+3, hcy-18+bob-br); cc.stroke();
+    cc.beginPath(); cc.moveTo(cx-ox,hcy-12+bob-br); cc.lineTo(cx-ox-3,hcy-18+bob-br); cc.stroke();
+  }); cc.restore();
+
+  // ── Eyes ──
+  drawEye(cc, cx-27, hcy+bob, 16, 11, eyeOpen, t, speaking);
+  drawEye(cc, cx+27, hcy+bob, 16, 11, eyeOpen, t, speaking);
+
+  // ── Nose ──
+  cc.save();
+  cc.lineCap='round'; cc.strokeStyle='rgba(80,38,12,0.28)'; cc.lineWidth=1.6;
+  cc.beginPath(); cc.moveTo(cx-5, hcy-4+bob); cc.quadraticCurveTo(cx-8,hcy+14+bob,cx-6,hcy+22+bob); cc.stroke();
+  cc.beginPath(); cc.moveTo(cx+5, hcy-4+bob); cc.quadraticCurveTo(cx+8,hcy+14+bob,cx+6,hcy+22+bob); cc.stroke();
+  cc.beginPath(); cc.ellipse(cx, hcy+24+bob, 11, 8, 0, 0, Math.PI*2);
+  cc.fillStyle='#b87050'; cc.fill();
+  cc.beginPath(); cc.ellipse(cx-10, hcy+25+bob, 6, 4.5, -0.35, 0, Math.PI*2);
+  cc.fillStyle='rgba(80,28,8,0.38)'; cc.fill();
+  cc.beginPath(); cc.ellipse(cx+10, hcy+25+bob, 6, 4.5, 0.35, 0, Math.PI*2);
+  cc.fill(); cc.restore();
+
+  // ── Mustache ──
+  cc.save();
+  const ms = speaking ? Math.sin(t*4.2)*1.2 : 0;
+  cc.fillStyle='#d8d8c8';
+  cc.beginPath(); // left
+  cc.moveTo(cx+ms*0.3, hcy+34+bob);
+  cc.quadraticCurveTo(cx-13+ms, hcy+30+bob, cx-30+ms, hcy+38+bob);
+  cc.quadraticCurveTo(cx-22, hcy+44+bob, cx+ms*0.3, hcy+40+bob);
+  cc.closePath(); cc.fill();
+  cc.beginPath(); // right
+  cc.moveTo(cx+ms*0.3, hcy+34+bob);
+  cc.quadraticCurveTo(cx+13+ms, hcy+30+bob, cx+30+ms, hcy+38+bob);
+  cc.quadraticCurveTo(cx+22, hcy+44+bob, cx+ms*0.3, hcy+40+bob);
+  cc.closePath(); cc.fill(); cc.restore();
+
+  // ── Mouth ──
+  drawMouth(cc, cx, hcy+48+bob, mouth, speaking, t);
+}
+
+/* ── drawEye ── */
+function drawEye(ctx, x, y, rx, ry, openness, t, speaking) {
+  const ey = Math.max(ry * openness, 0.3);
+  if (ey < 1) {
+    // Fully closed
+    ctx.save(); ctx.beginPath();
+    ctx.moveTo(x-rx, y); ctx.quadraticCurveTo(x, y-1, x+rx, y);
+    ctx.strokeStyle='#2a0e05'; ctx.lineWidth=2; ctx.stroke(); ctx.restore();
+    return;
+  }
+  ctx.save();
+  // Clip to eye shape
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ey, 0, 0, Math.PI*2); ctx.clip();
+
+  // Sclera
+  const sg = ctx.createRadialGradient(x-rx*0.3, y-ey*0.3, 1, x, y, rx);
+  sg.addColorStop(0,'#f8f4ea'); sg.addColorStop(1,'#e2dace');
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ey, 0, 0, Math.PI*2);
+  ctx.fillStyle=sg; ctx.fill();
+
+  // Iris subtle tracking
+  const lx = speaking ? Math.sin(t*0.65)*2.5 : Math.sin(t*0.28)*1.8;
+  const ly = speaking ? Math.sin(t*0.48)*1.2 : 0.6;
+  const ix = x+lx, iy = y+ly;
+
+  ctx.beginPath(); ctx.arc(ix, iy, rx*0.62, 0, Math.PI*2);
+  const ig = ctx.createRadialGradient(ix-2,iy-2,1.2,ix,iy,rx*0.62);
+  ig.addColorStop(0,'#a06535'); ig.addColorStop(0.4,'#6a3c18');
+  ig.addColorStop(0.85,'#3a1a05'); ig.addColorStop(1,'#180800');
+  ctx.fillStyle=ig; ctx.fill();
+
+  // Iris radial texture
+  ctx.save(); ctx.globalAlpha=0.12;
+  for (let a=0; a<Math.PI*2; a+=Math.PI/7) {
+    ctx.beginPath();
+    ctx.moveTo(ix+Math.cos(a)*rx*0.24, iy+Math.sin(a)*rx*0.24);
+    ctx.lineTo(ix+Math.cos(a)*rx*0.60, iy+Math.sin(a)*rx*0.60);
+    ctx.strokeStyle='#9a6035'; ctx.lineWidth=0.9; ctx.stroke();
+  }
+  ctx.restore();
+
+  // Pupil
+  ctx.beginPath(); ctx.arc(ix, iy, rx*0.33, 0, Math.PI*2);
+  ctx.fillStyle='#060202'; ctx.fill();
+  // Main catchlight
+  ctx.beginPath(); ctx.arc(ix-rx*0.17, iy-ey*0.28, rx*0.13, 0, Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,0.92)'; ctx.fill();
+  // Small secondary
+  ctx.beginPath(); ctx.arc(ix+rx*0.11, iy+ey*0.14, rx*0.07, 0, Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,0.48)'; ctx.fill();
+
+  ctx.restore(); // end clip
+
+  // Upper eyelid skin
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(x, y-ey*0.06, rx, ey*1.02, 0, Math.PI, Math.PI*2);
+  ctx.fillStyle='#b07050'; ctx.fill();
+  // Upper lid line + lashes
+  ctx.beginPath();
+  ctx.moveTo(x-rx, y); ctx.quadraticCurveTo(x, y-ey*1.18, x+rx, y);
+  ctx.strokeStyle='#1e0804'; ctx.lineWidth=2; ctx.stroke();
+  // Lashes
+  ctx.strokeStyle='#150602'; ctx.lineWidth=1.3;
+  for (let i=-3; i<=3; i++) {
+    const lbx = x + i*(rx/3.5);
+    const lby = y - ey*(1-(i*i)/16);
+    const ang = -Math.PI/2 + (i/5.5)*0.45;
+    ctx.beginPath(); ctx.moveTo(lbx, lby); ctx.lineTo(lbx+Math.cos(ang)*3.5, lby+Math.sin(ang)*4.5); ctx.stroke();
+  }
+  // Lower lid
+  ctx.beginPath();
+  ctx.moveTo(x-rx, y); ctx.quadraticCurveTo(x, y+ey*0.32, x+rx, y);
+  ctx.strokeStyle='rgba(30,8,4,0.45)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.restore();
+}
+
+/* ── drawMouth ── */
+function drawMouth(ctx, x, y, openAmt, speaking, t) {
+  ctx.save();
+  const cc2 = speaking ? Math.sin(t*2.1)*1.2 : 0; // corner curl
+
+  // Cavity
+  if (openAmt > 0.5) {
+    ctx.beginPath(); ctx.ellipse(x, y+openAmt*0.32, 18, openAmt*0.58, 0, 0, Math.PI);
+    ctx.fillStyle='#160404'; ctx.fill();
+    // Teeth
+    if (openAmt > 3) {
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(x, y+2, 14, Math.min(openAmt*0.38,6.5), 0, 0, Math.PI);
+      ctx.fillStyle='#f2eee2'; ctx.fill();
+      ctx.strokeStyle='rgba(200,192,175,0.45)'; ctx.lineWidth=0.5;
+      [-7,0,7].forEach(tx => {
+        ctx.beginPath(); ctx.moveTo(x+tx,y+2); ctx.lineTo(x+tx, y+Math.min(openAmt*0.38,6.5)+2); ctx.stroke();
+      }); ctx.restore();
+    }
+    // Tongue hint (wide open)
+    if (openAmt > 9) {
+      ctx.beginPath(); ctx.ellipse(x, y+openAmt*0.52, 9, 5.5, 0, 0, Math.PI);
+      ctx.fillStyle='#cc6060'; ctx.fill();
+    }
+  }
+
+  // Upper lip — cupid's bow
+  ctx.beginPath();
+  ctx.moveTo(x-21, y+cc2);
+  ctx.quadraticCurveTo(x-14, y-7, x-6, y-4.5);
+  ctx.quadraticCurveTo(x,    y-2, x+6, y-4.5);
+  ctx.quadraticCurveTo(x+14, y-7, x+21, y+cc2);
+  ctx.quadraticCurveTo(x+12, y+1.5, x, y+0.5);
+  ctx.quadraticCurveTo(x-12, y+1.5, x-21, y+cc2);
+  ctx.fillStyle='#bc5e5e'; ctx.fill();
+  // Upper lip sheen
+  ctx.beginPath(); ctx.ellipse(x, y-2.5, 8, 2.8, 0, 0, Math.PI*2);
+  ctx.fillStyle='rgba(215,135,115,0.38)'; ctx.fill();
+
+  // Lower lip
+  ctx.beginPath();
+  ctx.moveTo(x-21, y+cc2);
+  ctx.quadraticCurveTo(x-8,  y+9+openAmt,  x,   y+10+openAmt);
+  ctx.quadraticCurveTo(x+8,  y+9+openAmt,  x+21, y+cc2);
+  ctx.quadraticCurveTo(x+11, y+5+openAmt*0.5, x, y+5+openAmt*0.45);
+  ctx.quadraticCurveTo(x-11, y+5+openAmt*0.5, x-21, y+cc2);
+  ctx.fillStyle='#cc6e6e'; ctx.fill();
+  // Lower lip sheen
+  ctx.beginPath(); ctx.ellipse(x, y+6+openAmt*0.5, 9.5, 3, 0, 0, Math.PI*2);
+  ctx.fillStyle='rgba(215,148,128,0.32)'; ctx.fill();
+
+  // Lip line
+  ctx.beginPath();
+  ctx.moveTo(x-21, y+cc2); ctx.quadraticCurveTo(x, y+3+openAmt*0.12, x+21, y+cc2);
+  ctx.strokeStyle='#9e3c3c'; ctx.lineWidth=1.3; ctx.stroke();
+
+  // Corner dimples
+  const da = 0.22 + (speaking ? 0.1*Math.sin(t*3.2) : 0);
+  ctx.fillStyle=`rgba(110,44,28,${da})`;
+  ctx.beginPath(); ctx.arc(x-21, y+cc2, 2.8, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+21, y+cc2, 2.8, 0, Math.PI*2); ctx.fill();
+
+  ctx.restore();
+}
+
+/* ══════════════════════════════════════════════════════
+   SPEAKING STATE
+══════════════════════════════════════════════════════ */
+const speakWrap = document.getElementById('speak-wrap');
+function startSpeakingAnimation() {
+  isSpeaking = true;
+  speakWrap.classList.add('speaking-active');
+}
+function stopSpeakingAnimation() {
+  isSpeaking = false;
+  speakWrap.classList.remove('speaking-active');
+}
+
+/* ══════════════════════════════════════════════════════
+   APP STATE
+══════════════════════════════════════════════════════ */
+let apiKey = '';
+const state = {
+  phase: 'GREETING',
+  info: { name: null, dob: null, place: null, time: null },
+  question: null, followUpCount: 0, history: []
+};
+
+/* ── Screen transitions ── */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+document.getElementById('begin-btn').addEventListener('click', () => {
+  const key = document.getElementById('api-key-input').value.trim();
+  const err = document.getElementById('api-error');
+  if (!key) { err.textContent = 'Please enter your Anthropic API key to proceed.'; return; }
+  if (!key.startsWith('sk-')) { err.textContent = 'That does not appear to be a valid Anthropic API key.'; return; }
+  err.textContent = ''; apiKey = key; showScreen('screen-gate');
+});
+document.getElementById('api-key-input').addEventListener('keydown', e => {
+  if (e.key==='Enter') document.getElementById('begin-btn').click();
+});
+document.getElementById('consult-btn').addEventListener('click', () => {
+  showScreen('screen-main'); startGreeting();
+});
+
+/* ══════════════════════════════════════════════════════
+   CHAT
+══════════════════════════════════════════════════════ */
+const messagesEl = document.getElementById('messages');
+const userInput  = document.getElementById('user-input');
+const sendBtn    = document.getElementById('send-btn');
+
+function addDivider() {
+  const d = document.createElement('div');
+  d.className='skt-divider'; d.textContent='✦ ✧ ✦';
+  messagesEl.appendChild(d);
+}
+function addUserMessage(text) {
+  const d = document.createElement('div');
+  d.className='msg msg-user'; d.textContent=text;
+  messagesEl.appendChild(d); scrollBottom();
+}
+function addAstrologerMessage(text, onDone) {
+  const d = document.createElement('div');
+  d.className='msg msg-astrologer typing-cursor';
+  messagesEl.appendChild(d); scrollBottom();
+  typeText(d, text, () => { d.classList.remove('typing-cursor'); onDone?.(); });
+}
+function addLoadingDots() {
+  const d = document.createElement('div');
+  d.className='msg msg-astrologer'; d.id='loading-msg';
+  d.innerHTML='<span class="loading-dots"><span>•</span><span>•</span><span>•</span></span>';
+  messagesEl.appendChild(d); scrollBottom(); return d;
+}
+function removeLoadingDots() { document.getElementById('loading-msg')?.remove(); }
+
+function typeText(el, text, onDone) {
+  let i = 0;
+  startSpeakingAnimation(); setInputEnabled(false);
+  const iv = setInterval(() => {
+    if (i < text.length) { el.textContent += text[i++]; scrollBottom(); }
+    else { clearInterval(iv); stopSpeakingAnimation(); setInputEnabled(true); onDone?.(); }
+  }, 26);
+}
+function scrollBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+function setInputEnabled(on) {
+  userInput.disabled = !on; sendBtn.disabled = !on;
+  if (on) userInput.focus();
+}
+
+/* ══════════════════════════════════════════════════════
+   CLAUDE API
+══════════════════════════════════════════════════════ */
+const SYSTEM_PROMPT = `You are Jyotish, an ancient and revered Vedic astrologer. You speak with wisdom, warmth, and mystical authority. You use poetic, slightly archaic language ("I sense...", "The stars reveal...", "Your chart speaks of...").
+
+Your task is to guide the seeker through a conversation:
+1. Greet them warmly and ask what is on their mind.
+2. Collect their: full name, date of birth (DD/MM/YYYY), place of birth, and time of birth.
+   - If any detail is missing, gently ask again. Do not proceed until all 4 are provided.
+3. Once all details are gathered, ask them their question.
+4. If the question is vague or lacks detail, ask ONE follow-up to clarify (max 2 follow-ups total).
+5. Once the question is sufficiently clear, provide a rich Vedic astrological prediction using:
+   - Their rising sign (Lagna), Moon sign, Sun sign (estimated from DOB and place)
+   - Relevant planetary positions, dashas, nakshatras where applicable
+   - Specific insights tied to their question (career, love, health, etc.)
+   - A closing blessing or guidance
+
+Keep responses concise (3–6 sentences) EXCEPT for the final prediction which can be longer and detailed.
+Never break character. Never mention that you are an AI or a language model.`;
+
+async function callClaude(userMessage) {
+  state.history.push({ role:'user', content: userMessage });
+  addLoadingDots(); startSpeakingAnimation();
+  let reply = '';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1024,
+        system: SYSTEM_PROMPT,
+        messages: state.history
+      })
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(()=>({}));
+      throw new Error(e?.error?.message || `API error ${res.status}`);
+    }
+    const data = await res.json();
+    reply = data.content?.[0]?.text || '(The stars are silent. Please try again.)';
+  } catch(err) {
+    reply = `The cosmic connection was interrupted: ${err.message}`;
+  } finally {
+    stopSpeakingAnimation(); removeLoadingDots();
+  }
+  state.history.push({ role:'assistant', content: reply });
+  addDivider(); addAstrologerMessage(reply);
+}
+
+function startGreeting() {
+  setInputEnabled(false);
+  const g = `Namaste, seeker. I am Jyotish, keeper of the ancient science of light — the sacred Jyotish Shastra. The cosmos has guided you here at this precise moment, for nothing is by accident.\n\nBefore I may read the patterns woven into the stars at your birth, I must know you. Please share with me your full name, your date of birth (in DD/MM/YYYY), your place of birth, and if possible, your time of birth. Each detail illuminates a different facet of your celestial map.`;
+  state.history.push({ role:'assistant', content: g });
+  addAstrologerMessage(g);
+}
+
+async function sendMessage() {
+  const text = userInput.value.trim(); if (!text) return;
+  userInput.value = ''; autoResize();
+  addUserMessage(text); await callClaude(text);
+}
+sendBtn.addEventListener('click', sendMessage);
+userInput.addEventListener('keydown', e => {
+  if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+function autoResize() {
+  userInput.style.height='auto';
+  userInput.style.height=Math.min(userInput.scrollHeight,120)+'px';
+}
+userInput.addEventListener('input', autoResize);
+</script>
+</body>
+</html>
